@@ -43,15 +43,30 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: 'docker.io/my-organization/my-app:${{ github.sha }}'
-          format: 'template'
-          template: '@/contrib/sarif.tpl'
-          output: 'trivy-results.sarif'
+          format: 'json'
+          output: ${{ runner.temp }}/trivy-results.json
           severity: 'CRITICAL,HIGH'
           ignore-unfixed: false
           exit-code: '1'
 
+      - name: Show finding IDs and package versions
+        if: ${{ !cancelled() }}
+        env:
+          TRIVY_REPORT: ${{ runner.temp }}/trivy-results.json
+        run: |
+          if [ ! -s "$TRIVY_REPORT" ]; then
+            echo "Trivy did not produce a report." >&2
+            exit 1
+          fi
+          jq -r '
+            .Results[]? |
+            (.Vulnerabilities[]? | [.Severity, .VulnerabilityID, .PkgName, .InstalledVersion, (.FixedVersion // "")] | @tsv),
+            (.Secrets[]? | [.Severity, .RuleID] | @tsv)
+          ' "$TRIVY_REPORT"
+          trivy convert --format sarif --output trivy-results.sarif "$TRIVY_REPORT"
+
       - name: Upload Trivy scan results to GitHub Security tab
-        if: always()
+        if: ${{ !cancelled() && hashFiles('trivy-results.sarif') != '' }}
         uses: github/codeql-action/upload-sarif@42947a340483f03ba47bb1a039b2c519aab3df85 # v3.37.8
         with:
           sarif_file: 'trivy-results.sarif'
