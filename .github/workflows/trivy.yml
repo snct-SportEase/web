@@ -52,9 +52,9 @@ jobs:
       - name: Show finding IDs and package versions
         if: ${{ !cancelled() }}
         env:
-          TRIVY_REPORT: ${{ runner.temp }}/trivy-results.json
+          SCAN_REPORT_PATH: ${{ runner.temp }}/trivy-results.json
         run: |
-          if [ ! -s "$TRIVY_REPORT" ]; then
+          if [ ! -s "$SCAN_REPORT_PATH" ]; then
             echo "Trivy did not produce a report." >&2
             exit 1
           fi
@@ -62,8 +62,8 @@ jobs:
             .Results[]? |
             (.Vulnerabilities[]? | [.Severity, .VulnerabilityID, .PkgName, .InstalledVersion, (.FixedVersion // "")] | @tsv),
             (.Secrets[]? | [.Severity, .RuleID] | @tsv)
-          ' "$TRIVY_REPORT"
-          trivy convert --format sarif --output trivy-results.sarif "$TRIVY_REPORT"
+          ' "$SCAN_REPORT_PATH"
+          trivy convert --format sarif --output trivy-results.sarif "$SCAN_REPORT_PATH"
 
       - name: Upload Trivy scan results to GitHub Security tab
         if: ${{ !cancelled() && hashFiles('trivy-results.sarif') != '' }}
