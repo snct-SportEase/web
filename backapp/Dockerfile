@@ -19,7 +19,8 @@ FROM alpine:3.24
 
 WORKDIR /app
 
-RUN apk add --no-cache mysql-client \
+RUN apk upgrade --no-cache \
+    && apk add --no-cache mysql-client \
     && addgroup -S app \
     && adduser -S -D -H -G app app \
     && mkdir -p /app/uploads /app/test-run-snapshots \
